@@ -70,6 +70,18 @@ docker run -v webfinger:/var/lib/webfinger \
 Unknown `WEBFINGER_*` variables and any `TS_*`, `TSNET_*` or `NLDEBUG` are rejected
 at startup. Logs are JSON on stderr.
 
+## Deploy (Fly)
+
+Set the app name in `fly.toml` to your own Fly app name (shown below as
+`your-webfinger-app`). The configuration runs one machine with a volume and
+no public IPs. Secrets: `WEBFINGER_TS_AUTHKEY`,
+`WEBFINGER_TS_API_CLIENT_ID`, `WEBFINGER_TS_API_CLIENT_SECRET`.
+
+```sh
+nix run .#nix -- run .#image.copyTo -- docker://registry.fly.io/your-webfinger-app:<tag> --dest-creds "x:$(fly auth token)"
+fly deploy --image registry.fly.io/your-webfinger-app:<tag> --ha=false --no-public-ips
+```
+
 ## Use
 
 ```sh
