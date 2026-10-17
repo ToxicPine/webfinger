@@ -1,0 +1,17 @@
+# One machine: bbolt allows a single writer, and the tsnet node is one device.
+# No [http_service], so Fly allocates no public IPs; traffic arrives over
+# Tailscale only. Secrets: WEBFINGER_TS_AUTHKEY, WEBFINGER_TS_API_CLIENT_ID,
+# WEBFINGER_TS_API_CLIENT_SECRET.
+app = "your-webfinger-app"
+primary_region = "lhr"
+
+[env]
+  WEBFINGER_TS_TAGS = "tag:webfinger"
+
+[mounts]
+  source = "webfinger_data"
+  destination = "/var/lib/webfinger"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

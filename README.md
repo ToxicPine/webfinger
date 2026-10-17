@@ -1,0 +1,84 @@
+# webfinger
+
+A Go WebFinger server for Tailscale networks. It stores account discovery
+documents in bbolt and serves them over HTTPS as the Tailscale Service
+`svc:webfinger`. Tailnet grants control who can read, update, or delete each
+account. Accounts use `acct:<Tailscale login name>` identifiers.
+
+## Build
+
+```sh
+nix run .#nix -- build .#webfinger                      # binary; runs tests
+nix run .#nix -- run .#image.copyToDockerDaemon         # image webfinger:0.1.0
+```
+
+`.#nix` is Nix 2.34 with go2nix's resolver plugin loaded; it works with any
+host Nix. Inside `nix develop`, plain `nix` is that wrapper.
+
+After changing `go.mod`: `nix develop -c go2nix generate .`
+
+## Tailnet setup
+
+Enable HTTPS certificates, define the Service `svc:webfinger` on `tcp:443`, and
+create an OAuth client with scope `policy_file:read`. Then add to the policy:
+
+```jsonc
+"tagOwners":     { "tag:webfinger": ["autogroup:admin"] },
+"autoApprovers": { "services": { "svc:webfinger": ["tag:webfinger"] } },
+"grants": [{
+  "src": ["group:engineering"],
+  "dst": ["svc:webfinger"],
+  "ip":  ["tcp:443"],
+  "app": {
+    "github.com/ToxicPine/webfinger/cap/webfinger": [
+      { "actions": ["read"],          "accounts": ["group:engineering"] },
+      { "actions": ["read", "write"], "accounts": ["autogroup:self"] }
+    ]
+  }
+}]
+```
+
+`accounts` accepts `*` (any account), login names, `group:<name>` (from the
+policy's `groups`), and `autogroup:self` (never matches tagged callers).
+Grants add up; everything else is denied.
+
+## Run
+
+```sh
+docker run -v webfinger:/var/lib/webfinger \
+  -e WEBFINGER_TS_TAGS=tag:webfinger \
+  -e WEBFINGER_TS_AUTHKEY=tskey-auth-… \
+  -e WEBFINGER_TS_API_CLIENT_ID=… \
+  -e WEBFINGER_TS_API_CLIENT_SECRET=tskey-client-… \
+  webfinger:0.1.0
+```
+
+| variable | default | |
+|---|---|---|
+| `WEBFINGER_TS_STATE_DIR` | image: `/var/lib/webfinger/tailscale` | tsnet state |
+| `WEBFINGER_DB_PATH` | image: `/var/lib/webfinger/accounts.db` | bbolt file, outside the state dir |
+| `WEBFINGER_TS_TAGS` | required | comma-separated node tags |
+| `WEBFINGER_TS_API_CLIENT_ID`, `…_SECRET` | required | OAuth client for policy groups |
+| `WEBFINGER_TS_AUTHKEY` | | first join only |
+| `WEBFINGER_TS_HOSTNAME` | `webfinger` | |
+| `WEBFINGER_TS_SERVICE` | `svc:webfinger` | |
+| `WEBFINGER_TS_SERVICE_PORT` | `443` | |
+| `WEBFINGER_TS_TAILNET` | `-` | the OAuth client's tailnet |
+| `WEBFINGER_POLICY_TTL` | `1m` | group cache, 5s–1h |
+| `WEBFINGER_LOG_LEVEL` | `info` | `debug` adds tsnet internals |
+
+Unknown `WEBFINGER_*` variables and any `TS_*`, `TSNET_*` or `NLDEBUG` are rejected
+at startup. Logs are JSON on stderr.
+
+## Use
+
+```sh
+base=https://webfinger.<tailnet>.ts.net
+curl "$base/.well-known/webfinger?resource=acct:alice@example.com"           # read
+curl -X PUT -H 'Content-Type: application/jrd+json' --data @alice.jrd.json \
+  "$base/accounts?resource=acct:alice@example.com"                          # write
+curl -X DELETE "$base/accounts?resource=acct:alice@example.com"              # write
+```
+
+`alice.jrd.json` is a JRD whose `subject` is the resource. Without permission
+the server answers 403.
