@@ -1,9 +1,20 @@
 # webfinger
 
-A Go WebFinger server for Tailscale networks. It stores account discovery
-documents in bbolt and serves them over HTTPS as the Tailscale Service
-`svc:webfinger`. Tailnet grants control who can read, update, or delete each
-account. Accounts use `acct:<Tailscale login name>` identifiers.
+A private WebFinger directory for people on a Tailscale network. It lets
+applications look up an account such as `acct:alice@example.com` and retrieve
+a JSON document containing that account's links and metadata—for example,
+where to find a user's profile or a related service.
+
+The server runs as the Tailscale Service `svc:webfinger`, reachable over HTTPS
+inside your tailnet. Accounts use Tailscale login names. Tailnet grants decide
+who can read each account's document and who can create, replace, or delete it
+through the HTTP API. Documents are stored locally in bbolt; you or your
+applications supply their contents.
+
+Use it for account discovery between trusted users and applications on a
+tailnet. It does not provide public internet discovery or Mastodon/ActivityPub
+federation, host the services its documents link to, or act as a login provider.
+It also does not automatically build a directory from your Tailscale users.
 
 ## Build
 
