@@ -1,20 +1,21 @@
 # webfinger
 
-A private WebFinger directory for people on a Tailscale network. It lets
+A private WebFinger directory service for people on a Tailscale network. It lets
 applications look up an account such as `acct:alice@example.com` and retrieve
-a JSON document containing that account's links and metadata—for example,
-where to find a user's profile or a related service.
+a JSON document containing that account's metadata.
 
-The server runs as the Tailscale Service `svc:webfinger`, reachable over HTTPS
-inside your tailnet. Accounts use Tailscale login names. Tailnet grants decide
-who can read each account's document and who can create, replace, or delete it
-through the HTTP API. Documents are stored locally in bbolt; you or your
-applications supply their contents.
+For example, Alice could add a link to her PGP public key so people on her
+tailnet can look up `acct:alice@example.com` and find the key to encrypt
+messages to her.
 
-Use it for account discovery between trusted users and applications on a
-tailnet. It does not provide public internet discovery or Mastodon/ActivityPub
-federation, host the services its documents link to, or act as a login provider.
-It also does not automatically build a directory from your Tailscale users.
+Each account is identified by the person's Tailscale login, such as
+`alice@example.com`. Tailscale grants determine who can read, update, or
+delete account metadata according to users, groups, and device tags. For
+example, let Alice update her own metadata, let `group:engineering` read it,
+and let devices tagged `tag:directory-sync` update selected accounts.
+
+It lets people set and get account metadata under Tailscale access rules; it
+does not automatically build a directory of tailnet users.
 
 ## Build
 
